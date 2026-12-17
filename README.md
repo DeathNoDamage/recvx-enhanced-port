@@ -107,6 +107,7 @@ fullscreen. All keys and buttons can be changed.
   *Resident Evil: The Umbrella Chronicles* and *Resident Evil: The Darkside Chronicles* (Wii, `.rvz`), to play as and
   in the cutscene cast.
 - Steve with his Dreamcast hairstyle, from the Dreamcast release of *Code: Veronica*.
+- Your own rigged characters from Blender as player models ([docs/CUSTOM_MODELS.md](docs/CUSTOM_MODELS.md)).
 - Replacement rooms and other game files from the `mods/` folder.
 
 **Languages**
@@ -162,6 +163,7 @@ say what you did before.
 | [docs/THIRDPERSON.md](docs/THIRDPERSON.md) | the Over Shoulder and First Person cameras |
 | [docs/modding/README.md](docs/modding/README.md) | BioRand and mods, building custom rooms |
 | [docs/IMPORT_OUTBREAK.md](docs/IMPORT_OUTBREAK.md), [IMPORT_UMBRELLA.md](docs/IMPORT_UMBRELLA.md), [IMPORT_DREAMCAST.md](docs/IMPORT_DREAMCAST.md) | the imports from other games |
+| [docs/CUSTOM_MODELS.md](docs/CUSTOM_MODELS.md) | your own characters from Blender as player models |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each version |
 
 For developers: [docs/BUILDING.md](docs/BUILDING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),

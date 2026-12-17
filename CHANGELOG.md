@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Custom player models**: your own rigged character from Blender can be played as. `pc/tools/blender_cvxm.py`
+  exports it (rig mapped onto the game's skeleton, arms and legs posed as the game's rest pose, textures) as an `.rxcs`
+  file; put it in `mods/import/custom/` and it is listed under "Custom Models" in Character Model
+  ([docs/CUSTOM_MODELS.md](docs/CUSTOM_MODELS.md)).
+
 ## 0.9.0 (2026-12-17)
 
 > [!IMPORTANT]

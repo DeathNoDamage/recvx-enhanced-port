@@ -329,6 +329,24 @@ void import_registry_load(void)
             k++;
         }
     }
+    {   /* custom models (custom.c): after the discs' imports, under a heading of their own */
+        static CustomModel cm[CUSTOM_MAX];
+        int n = custom_scan(cm, CUSTOM_MAX);
+        for (int i = 0; i < n; i++) {
+            int j;
+            for (j = 0; j < k && strcmp(actor_import_file[j], cm[i].file); j++) {}
+            if (j < k) continue;   /* listed already (a scan again: it keeps its place and name) */
+            if (k == ACTOR_IMPORT_MAX) { full++; continue; }
+            char *f = SDL_strdup(cm[i].file), *nm = SDL_strdup(cm[i].name);   /* never freed, as above */
+            if (!f || !nm) { SDL_free(f); SDL_free(nm); full++; continue; }
+            actor_import_file[k] = f;
+            actor_import_group[k] = IMPORT_GROUP_PLAYERS;
+            actor_import_src[k] = (unsigned char)IMPORT_CUSTOM;
+            actor_import_heading[k] = "Custom Models";
+            actor_imports[k] = (ActorModel){ .name = nm, .anim = cm[i].female ? ANIM_FEMALE : ANIM_MALE };
+            k++;
+        }
+    }
     for (int v = 0; v < 4; v++) {   /* the voice lines of Umbrella Chronicles and The Darkside Chronicles (host/voices.c, discs 3 and 4), then
         their monsters' sounds (monsters.txt): the lists, none without */
         char p[1200];

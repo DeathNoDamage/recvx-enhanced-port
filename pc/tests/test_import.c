@@ -105,6 +105,31 @@ static uint32_t ald_text(const unsigned char* b, int i, uint16_t* t, uint32_t ma
     return k;
 }
 
+/* a custom model (custom.c .rxcs): the 20-node skeleton, a quad on the chest (two triangles), one 8x8 texture */
+static size_t rxcs(unsigned char* b, const char* name, int female)
+{
+    static const signed char par[20] = { -1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 1, 14, 15, 1, 17, 18 };
+    static const float off[20][3] = { { 0, 0, 0 }, { 0, 10, 0 }, { 0, 1.5f, 0 }, { 0, 2, 0 }, { 0, 1.5f, 0 }, { 0, 0.5f, 0 },
+        { -0.5f, 1, 0 }, { -1, 0, 0 }, { -2.3f, -0.2f, 0 }, { -2.3f, 0, 0.1f }, { 0.5f, 1, 0 }, { 1, 0, 0 }, { 2.3f, -0.2f, 0 }, { 2.3f, 0, 0.1f },
+        { -0.9f, -0.5f, 0 }, { 0.3f, -4.2f, -0.4f }, { 0.1f, -4.2f, -0.5f }, { 0.9f, -0.5f, 0 }, { -0.3f, -4.2f, -0.4f }, { -0.1f, -4.2f, -0.5f } };
+    size_t n = 0;
+    uint32_t h[8] = { 0x53435852u, 1, 20, 4, 2, 1, (uint32_t)female, 0 };
+    memcpy(b, h, 32); n = 32;
+    memset(b + n, 0, 48); memcpy(b + n, name, strlen(name)); n += 48;
+    for (int i = 0; i < 20; i++) { int32_t pp = par[i]; memcpy(b + n, &pp, 4); memcpy(b + n + 4, off[i], 12); n += 16; }
+    for (int v = 0; v < 4; v++) {   /* (on the chest: node 3) */
+        float f[8] = { -1.0f + 2 * (v & 1), 12.0f + 2 * (v >> 1), 1.0f, 0, 0, 1, (float)(v & 1), (float)(v >> 1) }, w[4] = { 1, 0, 0, 0 };
+        unsigned char j[4] = { 3, 0, 0, 0 };
+        memcpy(b + n, f, 32); memcpy(b + n + 32, j, 4); memcpy(b + n + 36, w, 16); n += 52;
+    }
+    uint32_t t[8] = { 0, 1, 2, 0, 1, 3, 2, 0 };
+    memcpy(b + n, t, 32); n += 32;
+    uint32_t wh[2] = { 8, 8 };
+    memcpy(b + n, wh, 8); n += 8;
+    for (int i = 0; i < 64; i++) { b[n++] = (unsigned char)(4 * i); b[n++] = 100; b[n++] = 200; b[n++] = 255; }
+    return n;
+}
+
 int main(int argc, char** argv)
 {
     const char* dir = argc > 1 ? argv[1] : ".";
@@ -714,6 +739,52 @@ int main(int argc, char** argv)
             t[8] = 5;   /* (palettized: not read) */
             CHECK(!dc_pvr_rgba(t, sizeof t, &w, &h, why, sizeof why));
         }
+    }
+    {   /* custom models (custom.c): an .rxcs read, refused when malformed, converted and listed by the scan; a fresh .cvxm is kept */
+        static unsigned char b[8192];
+        size_t n = rxcs(b, "Test Model", 1);
+        ImpModel cm;
+        char name[64], err[256];
+        int fem = 0;
+        CHECK(custom_read(b, n, &cm, name, sizeof(name), &fem, err, sizeof(err)) || (printf("%s\n", err), 0));
+        CHECK(!strcmp(name, "Test Model") && fem == 1 && cm.nn == 20 && cm.nv == 4 && cm.ns == 2 && cm.ntex == 1 && cm.node[9].parent == 8);
+        imp_free(&cm);
+        CHECK(!custom_read(b, n - 1, &cm, name, sizeof(name), &fem, err, sizeof(err)));   /* cut short */
+        b[80 + 16 * 7] = 2;   /* (node 7's parent) */
+        CHECK(!custom_read(b, n, &cm, name, sizeof(name), &fem, err, sizeof(err)) && strstr(err, "parent"));
+        b[80 + 16 * 7] = 6;
+        size_t tri = 80 + 16 * 20 + 52 * 4;
+        b[tri] = 9;   /* (a vertex out of range) */
+        CHECK(!custom_read(b, n, &cm, name, sizeof(name), &fem, err, sizeof(err)) && strstr(err, "range"));
+        b[tri] = 0;
+        char cdir[1200], src[1300];
+        snprintf(g_import.dir, sizeof(g_import.dir), "%s/test_custom", dir);
+        snprintf(cdir, sizeof(cdir), "%s/custom", g_import.dir);
+        SDL_CreateDirectory(cdir);
+        snprintf(src, sizeof(src), "%s/Test_1.rxcs", cdir);
+        FILE* f = fopen(src, "wb");
+        CHECK(f && fwrite(b, 1, n, f) == n);
+        fclose(f);
+        snprintf(src, sizeof(src), "%s/bad name.rxcs", cdir);   /* (refused: a name the lists cannot key) */
+        f = fopen(src, "wb");
+        CHECK(f && fwrite(b, 1, n, f) == n);
+        fclose(f);
+        static CustomModel list[4];
+        CHECK(custom_scan(list, 4) == 1 && !strcmp(list[0].id, "Test_1") && !strcmp(list[0].name, "Test Model") && list[0].female == 1);
+        static unsigned char d[1 << 16];
+        f = fopen(list[0].file, "rb");
+        CHECK(f);
+        size_t cn = fread(d, 1, sizeof(d), f);
+        fclose(f);
+        PcCvxm cv;
+        char why[96];
+        CHECK(rd(d) == CVXM_MAGIC && rd(d + 24) == 20 && pc_cvxm_check(d, (uint32_t)cn, &cv, why, sizeof(why)));
+        uint32_t q = rd(d + 12);
+        CHECK(rd(d + q) == 0x324D4954 && rd(d + q + 32 + 8) == CUSTOM_GINDEX);
+        SDL_PathInfo a, c;
+        CHECK(SDL_GetPathInfo(list[0].file, &a));
+        CHECK(custom_scan(list, 4) == 1 && SDL_GetPathInfo(list[0].file, &c) && c.modify_time == a.modify_time);   /* (not converted again) */
+        g_import.dir[0] = 0;
     }
     printf("import: ok\n");
     return 0;
