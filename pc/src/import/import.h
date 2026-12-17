@@ -117,6 +117,21 @@ void import_registry_load(void);
 /* any thread: 1 asks the main thread for import_registry_load (host.c, every frame; the IMPORT screen's runs) */
 extern volatile int g_import_reload;
 
+/* Custom player models (custom.c; docs/CUSTOM_MODELS.md): <import dir>/custom/<id>.rxcs files written by
+   pc/tools/blender_cvxm.py, converted to <import dir>/custom/<id>/<id>.cvxm when the source is newer, listed under
+   "Custom Models". Not a disc: no entry of import_sources[]; their models carry the source number IMPORT_CUSTOM
+   (actors.h actor_import_src, g_import_hidden's bit). */
+#define IMPORT_CUSTOM IMPORT_SOURCES
+#define CUSTOM_GINDEX 0x00B00000u   /* the textures' global indices (apart from the PS2's and the other imports') */
+#define CUSTOM_MAX 64
+typedef struct CustomModel { char id[32], name[48], file[1300]; int female; } CustomModel;
+int custom_scan(CustomModel* out, int max);   /* converts what is new, fills out[]: how many are usable */
+struct ImpModel;
+/* an .rxcs file's model (malloc'd parts: imp_free), its name and motions; 0 with why in err */
+int custom_read(const unsigned char* d, size_t n, struct ImpModel* m, char* name, int nn, int* female, char* err, int en);
+/* src converted to the .cvxm out */
+int custom_convert(const char* src, const char* out, char* name, int nn, int* female, char* err, int en);
+
 /* source-specific extractors (ob2.c, uc.c, lang.c) */
 int ob2_group(const char* id);   /* IMPORT_GROUP_* of a disc file name, -1: not a character model */
 int uc_group(const char* id);
