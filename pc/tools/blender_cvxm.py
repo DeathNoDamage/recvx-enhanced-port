@@ -424,6 +424,9 @@ def export_rest(opt, arm, meshes):
         c = R["clav_" + s]
         if abs(rg[c].x - rg[R["chest"]].x) < 0.2:
             rg[c].x = rg[R["chest"]].x + 0.2 * sign
+    hips = max(rg[R["thigh_r"]].y, rg[R["thigh_l"]].y)
+    if rg[R["pelvis"]].y < hips + 0.6:   # (the game's rig takes a leg only from 0.5 below the pelvis node: else no animation)
+        rg[R["pelvis"]].y = hips + 0.6
     gv = [(to_game(p), to_game(n, False).normalized(), uv, js) for p, n, uv, js in verts]
     gv, rg = repose(gv, rg)
 

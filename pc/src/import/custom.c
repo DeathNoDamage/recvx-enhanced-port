@@ -16,6 +16,7 @@
 #include "impmodel.h"
 #include "../host/fileio.h"
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,9 @@ void host_log(const char* fmt, ...);
 
 #define RXCS_MAGIC 0x53435852u   /* "RXCS" */
 #define RXCS_NODES 20
+/* the converter's version, kept in <id>/version.txt: a .cvxm of another version is converted again. 1: the first; 2: the pelvis
+   raised over the hips and the clavicles moved to the chest for the game's rig (models of version 1 like that stood in a T-pose) */
+#define CUSTOM_CONVERT_VERSION 2
 #define RXCS_VERTS CVXM_VERTS
 #define RXCS_TRIS 65536
 
@@ -64,6 +68,29 @@ int custom_read(const unsigned char* d, size_t n, ImpModel* m, char* name, int n
         for (int c = 0; c < 3; c++) if (bad(x->t[c] = rdf(p + 4 + 4 * c))) { snprintf(err, en, "node %d: bad offset", i); return 0; }
         x->q[3] = 1;
         x->keep = 1;
+    }
+    for (int s = 14; s <= 17; s += 3)   /* the hips at least 0.6 below the pelvis node: the game's rig (actor_glue.c rig_build) takes a
+        child of the pelvis for a leg only from 0.5 below it, else the model stays in its rest pose. Short or round bodies (a
+        pelvis bone at the hip joints' height) get the pelvis node raised, the nodes below it kept where they were */
+        if (m->node[s].t[1] > -0.6f) {
+            float up = m->node[s].t[1] + 0.6f;
+            m->node[1].t[1] += up;
+            for (int i = 2; i < m->nn; i++) if (m->node[i].parent == 1) m->node[i].t[1] -= up;
+        }
+    for (int s = 6; s <= 10; s += 4) {   /* the clavicle near the chest: the rig maps an arm's clavicle, shoulder and elbow to the nodes
+        nearest 3%, 35% and 68% of the way from the chest to the hand; a clavicle bone starting high on the shoulders (a robe's,
+        a cartoon's) lies at a third of the way and would take the shoulder's role (the arm then bends at the collar). Its node
+        moved a tenth of the way to the shoulder joint (at least 0.2 out: the rig's arms start sideways from 0.15), the shoulder
+        joint kept in place */
+        float *c = m->node[s].t, *sh = m->node[s + 1].t, *el = m->node[s + 2].t, *wr = m->node[s + 3].t;
+        float a = sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]), tot = a;
+        tot += sqrtf(sh[0] * sh[0] + sh[1] * sh[1] + sh[2] * sh[2]) + sqrtf(el[0] * el[0] + el[1] * el[1] + el[2] * el[2]) +
+               sqrtf(wr[0] * wr[0] + wr[1] * wr[1] + wr[2] * wr[2]);
+        if (tot <= 0 || a / tot <= 0.15f) continue;
+        float j[3], n[3];
+        for (int k = 0; k < 3; k++) { j[k] = c[k] + sh[k]; n[k] = 0.1f * j[k]; }
+        if (fabsf(n[0]) < 0.2f) n[0] = j[0] < 0 ? -0.2f : 0.2f;
+        for (int k = 0; k < 3; k++) { c[k] = n[k]; sh[k] = j[k] - n[k]; }
     }
     m->nv = (int)nv;
     m->pos = malloc(12 * (size_t)nv); m->nrm = malloc(12 * (size_t)nv); m->uv = malloc(8 * (size_t)nv);
@@ -169,7 +196,12 @@ int custom_scan(CustomModel* out, int max)
         SDL_snprintf(c->file, sizeof(c->file), "%s/%s/%s.cvxm", dir, id, id);
         SDL_PathInfo si, ci;
         char err[256] = "", sub[1300];
-        int fresh = SDL_GetPathInfo(src, &si) && SDL_GetPathInfo(c->file, &ci) && ci.modify_time >= si.modify_time;
+        char ver[1400], line[64] = "";
+        SDL_snprintf(ver, sizeof(ver), "%s/%s/version.txt", dir, id);
+        FILE* vf = pc_fopen(ver, "r");
+        if (vf) { if (!fgets(line, sizeof(line), vf)) line[0] = 0; fclose(vf); }
+        int fresh = SDL_GetPathInfo(src, &si) && SDL_GetPathInfo(c->file, &ci) && ci.modify_time >= si.modify_time &&
+                    atoi(line) == CUSTOM_CONVERT_VERSION;   /* (a newer converter converts again: the rig fixes of version 2) */
         SDL_snprintf(sub, sizeof(sub), "%s/%s", dir, id);
         SDL_CreateDirectory(sub);
         if (fresh ? !custom_header(src, c->name, sizeof(c->name), &c->female)
@@ -177,7 +209,10 @@ int custom_scan(CustomModel* out, int max)
             host_log("import: custom model %s: %s\n", names[i], fresh ? "unreadable" : err);
             continue;
         }
-        if (!fresh) host_log("import: custom model %s converted to %s\n", names[i], c->file);
+        if (!fresh) {
+            host_log("import: custom model %s converted to %s\n", names[i], c->file);
+            if ((vf = pc_fopen(ver, "w"))) { fprintf(vf, "%d\n", CUSTOM_CONVERT_VERSION); fclose(vf); }
+        }
         if (!c->name[0]) SDL_snprintf(c->name, sizeof(c->name), "%s", id);
         n++;
     }

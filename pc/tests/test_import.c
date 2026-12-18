@@ -748,6 +748,8 @@ int main(int argc, char** argv)
         int fem = 0;
         CHECK(custom_read(b, n, &cm, name, sizeof(name), &fem, err, sizeof(err)) || (printf("%s\n", err), 0));
         CHECK(!strcmp(name, "Test Model") && fem == 1 && cm.nn == 20 && cm.nv == 4 && cm.ns == 2 && cm.ntex == 1 && cm.node[9].parent == 8);
+        /* (the hips 0.5 below the pelvis: the pelvis node raised to 0.6 above them, the hips and the spine kept in place) */
+        CHECK(fabsf(cm.node[14].t[1] + 0.6f) < 1e-4f && fabsf(cm.node[1].t[1] - 10.1f) < 1e-4f && fabsf(cm.node[2].t[1] - 1.4f) < 1e-4f);
         imp_free(&cm);
         CHECK(!custom_read(b, n - 1, &cm, name, sizeof(name), &fem, err, sizeof(err)));   /* cut short */
         b[80 + 16 * 7] = 2;   /* (node 7's parent) */

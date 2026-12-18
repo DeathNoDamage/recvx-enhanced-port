@@ -15,7 +15,7 @@ character played.
 2. **Copy** the `.rxcs` into `mods/import/custom/` next to the game (the import folder: F1's `import_dir`, if set).
    The file name may only have letters, digits and `_`.
 3. **Start** the game: it converts the file into `mods/import/custom/<name>/<name>.cvxm` (again whenever the `.rxcs`
-   is newer) and lists it in "Character Model" (F1, F3, the lobby's MODEL page, GAME SETUP > CHARACTERS) under
+   is newer, or was converted by an older version of the game: `<name>/version.txt`) and lists it in "Character Model" (F1, F3, the lobby's MODEL page, GAME SETUP > CHARACTERS) under
    **Custom Models**. The log (`recvx.log`) says why a file was refused.
 
 Options: `--name` (the name in the lists), `--female` (Claire's motions), `--scale` (game units per Blender unit,
@@ -40,6 +40,15 @@ default 10: real size) or `--height` (the head joint's height in metres), `--max
   `.blend`, in a `Textures` folder there or one level up, or in `--texdir`. A material without one is drawn in its
   flat colour (a glowing material in its emission colour). At most 16 materials; normal, roughness and metallic maps
   are not used (the game lights the model as its own).
+
+## Fitted to the game's rig
+
+The game finds the arms, legs and spine of a model from where its joints are (`actor_glue.c rig_build`); a model it
+cannot map stands in its rest pose (a T-pose) and the character's own weapon hands stay drawn. The conversion makes
+two fits for that: the pelvis node at least 0.6 units (6 cm) above the hip joints (a pelvis bone at the hips' height,
+as a short or round body has, hid the legs), and a clavicle that starts far from the chest (high on the shoulders) moved
+a tenth of the way from the chest to the shoulder joint (else it took the shoulder's role). The joints below them stay
+where they are.
 
 ## Limits
 
