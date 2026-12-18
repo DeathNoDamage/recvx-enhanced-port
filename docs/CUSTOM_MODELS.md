@@ -20,7 +20,9 @@ character played.
 
 Options: `--name` (the name in the lists), `--female` (Claire's motions), `--scale` (game units per Blender unit,
 default 10: real size) or `--height` (the head joint's height in metres), `--max-verts` (default 8000; at most 12288),
-`--tex-size` (largest texture side, default 512), `--texdir` (where the textures are), `--exclude OBJECT`,
+`--stretch`, `--slim`, `--head`, `--arms` (proportions: the body taller, body and limbs narrower, the head
+scaled, the arms longer; e.g. `--stretch 1.6 --slim 0.75 --head 0.7 --arms 1.3` turns a chibi into a person's
+height), `--tex-size` (largest texture side, default 512), `--texdir` (where the textures are), `--exclude OBJECT`,
 `--bone ROLE=BONE`.
 
 ## What the model needs

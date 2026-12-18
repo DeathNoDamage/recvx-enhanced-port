@@ -43,6 +43,10 @@ OPTIONS = {   # for Run Script in Blender (a command line overrides them)
     "height": 0.0,       # or: the head's height in metres in the game (Claire's head joint is at about 1.5)
     "max_verts": 8000,
     "tex_size": 512,
+    "stretch": 1.0,      # the body (not the head) this much taller
+    "slim": 1.0,         # the body and the limbs' thickness this much narrower (1: as modelled)
+    "head": 1.0,         # the head (and what is weighted to it: a hood, hair) scaled by this
+    "arms": 1.0,         # the arms this much longer
     "texdir": "",
     "exclude": [],       # object names left out
     "bone": [],          # "role=bone" overrides
@@ -429,6 +433,10 @@ def export_rest(opt, arm, meshes):
         rg[R["pelvis"]].y = hips + 0.6
     gv = [(to_game(p), to_game(n, False).normalized(), uv, js) for p, n, uv, js in verts]
     gv, rg = repose(gv, rg)
+    if opt["stretch"] != 1 or opt["slim"] != 1 or opt["head"] != 1 or opt["arms"] != 1:
+        gv, rg = reshape(gv, rg, opt["stretch"], opt["slim"], opt["head"], opt["arms"])
+        log("reshaped: body %.2fx taller, %.2fx as wide, head %.2fx, arms %.2fx long; head joint now at %.2f m" %
+            (opt["stretch"], opt["slim"], opt["head"], opt["arms"], rg[R["head"]].y / 10.0))
 
     tex_data = []
     for t in texs:
@@ -558,6 +566,36 @@ def repose(gv, rg):
     return out, to
 
 
+def reshape(gv, rg, stretch, slim, head, arms):
+    """proportions changed in the game's rest pose (arms level along x, y up): per node an affine map, the mesh by its
+    weights (smooth across joints). Body nodes: x and z by `slim` about the body's axis, y by `stretch` from the floor.
+    Arms: from the clavicle on along x by `arms`, their thickness (y, z about the arm) by `slim`. Head: uniform by `head`
+    about the head joint (the neck's top), which moves with the body."""
+    body = mathutils.Matrix(((slim, 0, 0), (0, stretch, 0), (0, 0, slim)))
+    arm = mathutils.Matrix(((arms, 0, 0), (0, slim, 0), (0, 0, slim)))
+    hd = mathutils.Matrix.Diagonal((head, head, head))
+    lin = [body] * len(ROLES)   # per node: p -> lin @ (p - piv) + to
+    piv = [mathutils.Vector((0, 0, 0))] * len(ROLES)
+    to = [mathutils.Vector((0, 0, 0))] * len(ROLES)
+    nr = [body @ p for p in rg]
+    for s in ("r", "l"):
+        c = R["clav_" + s]
+        for k in ("clav_", "arm_", "forearm_", "hand_"):
+            i = R[k + s]
+            lin[i], piv[i], to[i] = arm, rg[c], body @ rg[c]
+            nr[i] = arm @ (rg[i] - rg[c]) + body @ rg[c]
+    i = R["head"]
+    lin[i], piv[i], to[i] = hd, rg[i], body @ rg[i]
+    out = []
+    for p, n, uv, js in gv:
+        q, m = mathutils.Vector((0, 0, 0)), mathutils.Vector((0, 0, 0))
+        for r, wt in js:
+            q += wt * (lin[r] @ (p - piv[r]) + to[r])
+            m += wt * (lin[r].inverted().transposed() @ n)
+        out.append((q, m.normalized() if m.length > 1e-9 else n, uv, js))
+    return out, nr
+
+
 def write(path, name, female, rg, gv, tris, texs):
     b = bytearray()
     b += struct.pack("<4sIIIIIII", b"RXCS", 1, len(ROLES), len(gv), len(tris), len(texs), female, 0)
@@ -594,6 +632,10 @@ def main():
     ap.add_argument("--texdir")
     ap.add_argument("--exclude", action="append")
     ap.add_argument("--bone", action="append", help="ROLE=BONE")
+    ap.add_argument("--stretch", type=float, help="the body this much taller (the head kept)")
+    ap.add_argument("--slim", type=float, help="the body and limbs this much narrower")
+    ap.add_argument("--head", type=float, help="the head scaled by this")
+    ap.add_argument("--arms", type=float, help="the arms this much longer")
     a = ap.parse_args(args)
     opt = dict(OPTIONS)
     for k, v in vars(a).items():
